@@ -10,8 +10,8 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
-import android.view.MotionEvent;
 import android.view.View;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.*;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -25,21 +25,16 @@ import java.util.Locale;
 
 public class MainActivity extends Activity {
 
-    private final int BG = Color.rgb(7, 10, 20);
-    private final int BLUE = Color.rgb(0, 145, 255);
     private final int WHITE = Color.WHITE;
-    private final int MUTED = Color.rgb(160, 175, 200);
+    private final int BLUE = Color.rgb(75, 175, 255);
+    private final int MUTED = Color.rgb(205, 220, 240);
 
     private PackageManager pm;
     private List<ResolveInfo> allApps;
     private GridLayout appGrid;
-    private LinearLayout homeScreen;
-    private LinearLayout drawerScreen;
+    private TextView clock, date;
+    private EditText search;
     private Handler handler = new Handler();
-    private TextView clock;
-    private TextView date;
-
-    private float startY;
 
     private final Runnable clockUpdater = new Runnable() {
         @Override
@@ -59,7 +54,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
         pm = getPackageManager();
         loadApps();
         showHome();
@@ -77,14 +71,12 @@ public class MainActivity extends Activity {
                 b.loadLabel(pm).toString()));
     }
 
-    private GradientDrawable shape(int color, int radius) {
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(color);
-        d.setCornerRadius(radius * getResources().getDisplayMetrics().density);
-        return d;
+    private int dp(int value) {
+        return (int) (value *
+            getResources().getDisplayMetrics().density + 0.5f);
     }
 
-    private TextView text(String value, int size, int color) {
+    private TextView makeText(String value, int size, int color) {
         TextView t = new TextView(this);
         t.setText(value);
         t.setTextSize(size);
@@ -92,137 +84,114 @@ public class MainActivity extends Activity {
         return t;
     }
 
+    private GradientDrawable glassShape() {
+        GradientDrawable d = new GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            new int[] {
+                Color.argb(115, 110, 175, 255),
+                Color.argb(65, 20, 55, 100),
+                Color.argb(95, 5, 20, 45)
+            });
+        d.setCornerRadius(dp(23));
+        d.setStroke(dp(1), Color.argb(100, 210, 235, 255));
+        return d;
+    }
+
     private void showHome() {
         handler.removeCallbacks(clockUpdater);
 
-        homeScreen = new LinearLayout(this);
-        homeScreen.setOrientation(LinearLayout.VERTICAL);
-        homeScreen.setPadding(dp(22), dp(32), dp(22), dp(20));
-        homeScreen.setBackgroundColor(BG);
+        FrameLayout root = new FrameLayout(this);
 
-        TextView brand = text("ABDUL", 27, BLUE);
+        ImageView wallpaper = new ImageView(this);
+        wallpaper.setImageResource(R.drawable.wallpaper);
+        wallpaper.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        root.addView(wallpaper, new FrameLayout.LayoutParams(-1, -1));
+
+        View shade = new View(this);
+        shade.setBackgroundColor(Color.argb(65, 0, 5, 20));
+        root.addView(shade, new FrameLayout.LayoutParams(-1, -1));
+
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(20), dp(28), dp(20), dp(15));
+
+        FrameLayout.LayoutParams contentParams =
+            new FrameLayout.LayoutParams(-1, -1);
+        root.addView(content, contentParams);
+
+        TextView brand = makeText("ABDUL", 25, WHITE);
         brand.setTypeface(null, Typeface.BOLD);
-        homeScreen.addView(brand);
+        content.addView(brand);
 
-        TextView subtitle = text("L A U N C H E R", 11, MUTED);
-        homeScreen.addView(subtitle);
+        TextView subtitle = makeText(
+            "L I Q U I D   G L A S S", 10, MUTED);
+        content.addView(subtitle);
 
-        clock = text("00:00", 64, WHITE);
+        clock = makeText("00:00", 55, WHITE);
         clock.setGravity(Gravity.CENTER);
         clock.setTypeface(null, Typeface.BOLD);
-        LinearLayout.LayoutParams cp =
-            new LinearLayout.LayoutParams(-1, 0, 1);
-        homeScreen.addView(clock, cp);
 
-        date = text("", 15, BLUE);
+        LinearLayout.LayoutParams clockParams =
+            new LinearLayout.LayoutParams(-1, -2);
+        clockParams.topMargin = dp(22);
+        content.addView(clock, clockParams);
+
+        date = makeText("", 14, MUTED);
         date.setGravity(Gravity.CENTER);
-        homeScreen.addView(date);
 
-        TextView section = text("YOUR FAVORITE APPS", 12, MUTED);
-        section.setTypeface(null, Typeface.BOLD);
-        LinearLayout.LayoutParams sp =
+        LinearLayout.LayoutParams dateParams =
             new LinearLayout.LayoutParams(-1, -2);
-        sp.topMargin = dp(25);
-        homeScreen.addView(section, sp);
+        dateParams.bottomMargin = dp(22);
+        content.addView(date, dateParams);
 
-        GridLayout favorites = new GridLayout(this);
-        favorites.setColumnCount(4);
-
-        int count = Math.min(8, allApps.size());
-        for (int i = 0; i < count; i++) {
-            favorites.addView(makeAppTile(allApps.get(i)));
-        }
-
-        LinearLayout.LayoutParams fp =
-            new LinearLayout.LayoutParams(-1, -2);
-        fp.topMargin = dp(12);
-        homeScreen.addView(favorites, fp);
-
-        TextView openDrawer = text("↑   SWIPE UP  •  ALL APPS", 14, WHITE);
-        openDrawer.setGravity(Gravity.CENTER);
-        openDrawer.setTypeface(null, Typeface.BOLD);
-        openDrawer.setBackground(shape(
-            Color.rgb(17, 43, 75), 24));
-
-        LinearLayout.LayoutParams bp =
-            new LinearLayout.LayoutParams(-1, dp(58));
-        bp.topMargin = dp(20);
-        homeScreen.addView(openDrawer, bp);
-        openDrawer.setOnClickListener(v -> showDrawer());
-
-        TextView footer = text("ABDUL • YOUR SPACE", 11, BLUE);
-        footer.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams bottom =
-            new LinearLayout.LayoutParams(-1, dp(35));
-        bottom.topMargin = dp(8);
-        homeScreen.addView(footer, bottom);
-
-        homeScreen.setOnTouchListener((v, event) -> {
-            if (event.getAction() == MotionEvent.ACTION_DOWN) {
-                startY = event.getY();
-                return true;
-            }
-            if (event.getAction() == MotionEvent.ACTION_UP) {
-                float diff = startY - event.getY();
-                if (diff > dp(70)) {
-                    showDrawer();
-                }
-                return true;
-            }
-            return true;
-        });
-
-        setContentView(homeScreen);
-        updateBars();
-        handler.post(clockUpdater);
-    }
-
-    private void showDrawer() {
-        handler.removeCallbacks(clockUpdater);
-
-        drawerScreen = new LinearLayout(this);
-        drawerScreen.setOrientation(LinearLayout.VERTICAL);
-        drawerScreen.setPadding(dp(18), dp(28), dp(18), dp(15));
-        drawerScreen.setBackgroundColor(BG);
-
-        TextView title = text("ALL APPLICATIONS", 22, BLUE);
-        title.setTypeface(null, Typeface.BOLD);
-        drawerScreen.addView(title);
-
-        TextView back = text("←  HOME", 14, WHITE);
-        back.setPadding(0, dp(14), 0, dp(14));
-        back.setOnClickListener(v -> showHome());
-        drawerScreen.addView(back);
-
-        EditText search = new EditText(this);
+        search = new EditText(this);
         search.setSingleLine(true);
         search.setTextColor(WHITE);
         search.setHintTextColor(MUTED);
-        search.setHint("Search apps...");
+        search.setHint("⌕   Search apps");
         search.setTextSize(15);
-        search.setPadding(dp(16), 0, dp(16), 0);
-        search.setBackground(shape(Color.rgb(22, 35, 55), 20));
-        drawerScreen.addView(search,
-            new LinearLayout.LayoutParams(-1, dp(50)));
+        search.setPadding(dp(18), 0, dp(18), 0);
+        search.setBackground(glassShape());
+        search.setCompoundDrawablePadding(dp(8));
+
+        content.addView(search,
+            new LinearLayout.LayoutParams(-1, dp(52)));
+
+        TextView section = makeText("YOUR APPS", 12, WHITE);
+        section.setTypeface(null, Typeface.BOLD);
+
+        LinearLayout.LayoutParams sectionParams =
+            new LinearLayout.LayoutParams(-1, -2);
+        sectionParams.topMargin = dp(22);
+        sectionParams.bottomMargin = dp(10);
+        content.addView(section, sectionParams);
 
         ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(false);
+
         appGrid = new GridLayout(this);
         appGrid.setColumnCount(4);
         scroll.addView(appGrid);
 
-        LinearLayout.LayoutParams scrollParams =
-            new LinearLayout.LayoutParams(-1, 0, 1);
-        scrollParams.topMargin = dp(15);
-        drawerScreen.addView(scroll, scrollParams);
+        content.addView(scroll,
+            new LinearLayout.LayoutParams(-1, 0, 1));
+
+        TextView footer = makeText(
+            "ABDUL  •  YOUR SPACE", 10, MUTED);
+        footer.setGravity(Gravity.CENTER);
+
+        LinearLayout.LayoutParams footerParams =
+            new LinearLayout.LayoutParams(-1, dp(30));
+        content.addView(footer, footerParams);
 
         search.addTextChangedListener(new TextWatcher() {
             @Override
-            public void beforeTextChanged(CharSequence s, int start,
-                int count, int after) {}
+            public void beforeTextChanged(
+                CharSequence s, int start, int count, int after) {}
 
             @Override
-            public void onTextChanged(CharSequence s, int start,
-                int before, int count) {
+            public void onTextChanged(
+                CharSequence s, int start, int before, int count) {
                 populateApps(s.toString());
             }
 
@@ -232,14 +201,9 @@ public class MainActivity extends Activity {
 
         populateApps("");
 
-        TextView backBottom = text("↓  BACK TO HOME", 13, BLUE);
-        backBottom.setGravity(Gravity.CENTER);
-        backBottom.setPadding(0, dp(12), 0, dp(12));
-        backBottom.setOnClickListener(v -> showHome());
-        drawerScreen.addView(backBottom);
-
-        setContentView(drawerScreen);
+        setContentView(root);
         updateBars();
+        handler.post(clockUpdater);
     }
 
     private void populateApps(String query) {
@@ -261,56 +225,76 @@ public class MainActivity extends Activity {
         LinearLayout tile = new LinearLayout(this);
         tile.setOrientation(LinearLayout.VERTICAL);
         tile.setGravity(Gravity.CENTER);
-        tile.setPadding(dp(4), dp(10), dp(4), dp(10));
+        tile.setPadding(dp(3), dp(8), dp(3), dp(8));
+
+        FrameLayout iconFrame = new FrameLayout(this);
+        iconFrame.setBackground(glassShape());
+        iconFrame.setElevation(dp(5));
 
         ImageView icon = new ImageView(this);
         icon.setImageDrawable(app.loadIcon(pm));
-        tile.addView(icon, new LinearLayout.LayoutParams(
-            dp(48), dp(48)));
+        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        icon.setPadding(dp(7), dp(7), dp(7), dp(7));
 
-        TextView label = text(
-            app.loadLabel(pm).toString(), 11, WHITE);
+        iconFrame.addView(icon, new FrameLayout.LayoutParams(
+            -1, -1));
+
+        tile.addView(iconFrame, new LinearLayout.LayoutParams(
+            dp(58), dp(58)));
+
+        TextView label = makeText(
+            app.loadLabel(pm).toString(), 10, WHITE);
         label.setGravity(Gravity.CENTER);
         label.setMaxLines(2);
 
-        LinearLayout.LayoutParams lp =
+        LinearLayout.LayoutParams labelParams =
             new LinearLayout.LayoutParams(-1, -2);
-        lp.topMargin = dp(6);
-        tile.addView(label, lp);
+        labelParams.topMargin = dp(7);
+        tile.addView(label, labelParams);
 
         tile.setOnClickListener(v -> {
-            try {
-                Intent launch = pm.getLaunchIntentForPackage(
-                    app.activityInfo.packageName);
-                if (launch != null) {
-                    startActivity(launch);
-                }
-            } catch (Exception e) {
-                Toast.makeText(this, "Unable to open app",
-                    Toast.LENGTH_SHORT).show();
-            }
+            tile.animate()
+                .scaleX(0.88f)
+                .scaleY(0.88f)
+                .alpha(0.65f)
+                .setDuration(100)
+                .withEndAction(() -> {
+                    tile.animate()
+                        .scaleX(1f)
+                        .scaleY(1f)
+                        .alpha(1f)
+                        .setDuration(130)
+                        .start();
+
+                    try {
+                        Intent launch = pm.getLaunchIntentForPackage(
+                            app.activityInfo.packageName);
+                        if (launch != null) {
+                            startActivity(launch);
+                        }
+                    } catch (Exception e) {
+                        Toast.makeText(this,
+                            "Unable to open app",
+                            Toast.LENGTH_SHORT).show();
+                    }
+                }).start();
         });
 
         GridLayout.LayoutParams params =
             new GridLayout.LayoutParams();
         params.width = 0;
-        params.height = dp(105);
+        params.height = dp(112);
         params.columnSpec =
             GridLayout.spec(GridLayout.UNDEFINED, 1f);
-        params.setMargins(dp(3), dp(3), dp(3), dp(3));
+        params.setMargins(dp(2), dp(2), dp(2), dp(2));
         tile.setLayoutParams(params);
 
         return tile;
     }
 
-    private int dp(int value) {
-        return (int) (value *
-            getResources().getDisplayMetrics().density + 0.5f);
-    }
-
     private void updateBars() {
-        getWindow().setStatusBarColor(BG);
-        getWindow().setNavigationBarColor(BG);
+        getWindow().setStatusBarColor(Color.rgb(5, 12, 28));
+        getWindow().setNavigationBarColor(Color.rgb(5, 12, 28));
         getWindow().getDecorView().setSystemUiVisibility(0);
     }
 
