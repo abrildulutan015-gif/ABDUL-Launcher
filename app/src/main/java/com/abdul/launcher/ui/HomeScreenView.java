@@ -422,7 +422,7 @@ public class HomeScreenView extends FrameLayout {
             if (launch != null && context instanceof Activity) {
                 AnimationManager.launchApp(
                     (Activity) context,
-                    tile,
+                    iconFrame,
                     launch
                 );
             }
@@ -481,7 +481,7 @@ public class HomeScreenView extends FrameLayout {
                     if (launch != null && context instanceof Activity) {
                         AnimationManager.launchApp(
                             (Activity) context,
-                            slot,
+                            icon,
                             launch
                         );
                     }
