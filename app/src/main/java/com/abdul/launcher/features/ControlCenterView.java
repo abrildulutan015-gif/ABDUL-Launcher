@@ -87,7 +87,7 @@ public class ControlCenterView extends LinearLayout {
 
         addTileToRow(
             row1, "Wi-Fi", "Network",
-            Intent.ACTION_WIFI_SETTINGS
+            "android.settings.WIFI_SETTINGS"
         );
 
         addTileToRow(
@@ -107,7 +107,7 @@ public class ControlCenterView extends LinearLayout {
 
         addTileToRow(
             row2, "Settings", "System",
-            Intent.ACTION_SETTINGS
+            "android.settings.SETTINGS"
         );
 
         addView(row2);
