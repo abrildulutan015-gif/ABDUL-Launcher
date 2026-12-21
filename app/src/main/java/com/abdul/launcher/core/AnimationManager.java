@@ -8,6 +8,8 @@ import android.view.animation.DecelerateInterpolator;
 
 public class AnimationManager {
 
+    private static final long OPEN_DURATION = 420L;
+
     public static void launchApp(
             Activity activity,
             View source,
@@ -16,7 +18,10 @@ public class AnimationManager {
         if (activity == null || intent == null) return;
 
         try {
-            if (source != null) {
+            if (source != null
+                    && source.getWidth() > 0
+                    && source.getHeight() > 0) {
+
                 ActivityOptions options =
                     ActivityOptions.makeScaleUpAnimation(
                         source,
@@ -26,31 +31,40 @@ public class AnimationManager {
                         source.getHeight()
                     );
 
+
                 activity.startActivity(
                     intent,
                     options.toBundle()
                 );
+
             } else {
                 activity.startActivity(intent);
             }
+
         } catch (Exception e) {
-            activity.startActivity(intent);
+            try {
+                activity.startActivity(intent);
+            } catch (Exception ignored) {
+                // Keep launcher stable if app cannot be opened.
+            }
         }
     }
 
     public static void animateHome(View view) {
         if (view == null) return;
 
+        view.animate().cancel();
+
         view.setAlpha(0f);
-        view.setScaleX(0.96f);
-        view.setScaleY(0.96f);
+        view.setScaleX(0.94f);
+        view.setScaleY(0.94f);
 
         view.animate()
             .alpha(1f)
             .scaleX(1f)
             .scaleY(1f)
-            .setDuration(350)
-            .setInterpolator(new DecelerateInterpolator())
+            .setDuration(OPEN_DURATION)
+            .setInterpolator(new DecelerateInterpolator(2f))
             .start();
     }
 }
