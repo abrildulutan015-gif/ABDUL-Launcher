@@ -15,7 +15,7 @@ import android.widget.FrameLayout;
 import android.widget.GridLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
+import android.widget.HorizontalScrollView;
 import android.widget.TextView;
 
 import com.abdul.launcher.R;
@@ -151,25 +151,114 @@ public class HomeScreenView extends FrameLayout {
         dateParams.bottomMargin = dp(20);
         content.addView(date, dateParams);
 
-        // Installed apps
-        ScrollView scroll = new ScrollView(context);
-        scroll.setFillViewport(false);
-        scroll.setVerticalScrollBarEnabled(false);
-
-        GridLayout grid = new GridLayout(context);
-        grid.setColumnCount(4);
-        grid.setAlignmentMode(GridLayout.ALIGN_BOUNDS);
-
+        // Installed apps - horizontal pages
         List<ResolveInfo> apps =
             AppRepository.getInstalledApps(context);
 
-        for (ResolveInfo app : apps) {
-            grid.addView(makeAppTile(app));
+        final int appsPerPage = 16;
+        final int pageWidth =
+            getResources().getDisplayMetrics().widthPixels - dp(36);
+
+        final int pageCount = Math.max(
+            1,
+            (apps.size() + appsPerPage - 1) / appsPerPage
+        );
+
+        LinearLayout appSection = new LinearLayout(context);
+        appSection.setOrientation(LinearLayout.VERTICAL);
+
+        HorizontalScrollView scroll =
+            new HorizontalScrollView(context);
+
+        scroll.setHorizontalScrollBarEnabled(false);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setFillViewport(true);
+        scroll.setSmoothScrollingEnabled(true);
+        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+
+        LinearLayout pages = new LinearLayout(context);
+        pages.setOrientation(LinearLayout.HORIZONTAL);
+
+        for (int pageIndex = 0; pageIndex < pageCount; pageIndex++) {
+            GridLayout page = new GridLayout(context);
+            page.setColumnCount(4);
+            page.setAlignmentMode(GridLayout.ALIGN_BOUNDS);
+
+            int start = pageIndex * appsPerPage;
+            int end = Math.min(start + appsPerPage, apps.size());
+
+            for (int i = start; i < end; i++) {
+                page.addView(makeAppTile(apps.get(i)));
+            }
+
+            pages.addView(
+                page,
+                new LinearLayout.LayoutParams(
+                    pageWidth,
+                    LayoutParams.MATCH_PARENT
+                )
+            );
         }
 
-        scroll.addView(grid);
+        scroll.addView(
+            pages,
+            new HorizontalScrollView.LayoutParams(
+                LayoutParams.WRAP_CONTENT,
+                LayoutParams.MATCH_PARENT
+            )
+        );
 
-        content.addView(scroll,
+        TextView pageIndicator = text(
+            "",
+            12,
+            Color.rgb(220, 230, 245)
+        );
+        pageIndicator.setGravity(Gravity.CENTER);
+
+        Runnable updatePageIndicator = () -> {
+            int currentPage = Math.min(
+                pageCount - 1,
+                Math.round((float) scroll.getScrollX() / pageWidth)
+            );
+
+            StringBuilder dots = new StringBuilder();
+
+            for (int i = 0; i < pageCount; i++) {
+                dots.append(i == currentPage ? "●" : "○");
+                if (i < pageCount - 1) {
+                    dots.append("  ");
+                }
+            }
+
+            pageIndicator.setText(dots.toString());
+        };
+
+        scroll.setOnScrollChangeListener(
+            (View view, int x, int y, int oldX, int oldY) ->
+                updatePageIndicator.run()
+        );
+
+        updatePageIndicator.run();
+
+        appSection.addView(
+            scroll,
+            new LinearLayout.LayoutParams(
+                LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        );
+
+        appSection.addView(
+            pageIndicator,
+            new LinearLayout.LayoutParams(
+                LayoutParams.MATCH_PARENT,
+                dp(24)
+            )
+        );
+
+        content.addView(
+            appSection,
             new LinearLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT,
                 0,
